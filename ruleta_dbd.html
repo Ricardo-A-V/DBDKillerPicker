@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>DbD - Selección de Asesino</title>
+    <style>
+        body {
+            background-color: #0a0a0a;
+            /* Ruta actualizada a la carpeta img */
+            background-image: linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.8)), url('img/swamp.png');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow: hidden;
+            height: 100vh;
+        }
+        h1 { 
+            color: #bf0000; 
+            text-transform: uppercase; 
+            letter-spacing: 2px; 
+            text-shadow: 2px 2px 4px #000;
+        }
+        .container {
+            display: flex;
+            gap: 60px;
+            margin-top: 20px;
+            align-items: center;
+        }
+        .panel-control {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 20px;
+            border: 1px solid #333;
+            border-radius: 8px;
+            z-index: 20;
+        }
+        textarea {
+            background-color: rgba(26, 26, 26, 0.8);
+            color: #fff;
+            border: 1px solid #bf0000;
+            padding: 10px;
+            font-size: 16px;
+            resize: none;
+            outline: none;
+        }
+        button {
+            background-color: #bf0000;
+            color: white;
+            border: none;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: background 0.2s;
+        }
+        button:hover { background-color: #ff1a1a; }
+        button:disabled { background-color: #555; cursor: not-allowed; }
+        
+        .ruleta-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .ruleta-container { 
+            position: relative; 
+            width: 400px;
+            height: 400px;
+            z-index: 1;
+        }
+        
+        #ruleta { 
+            border: 4px solid #1a1a1a; 
+            border-radius: 50%; 
+            box-shadow: 0 0 30px rgba(191, 0, 0, 0.5); 
+            background-color: transparent;
+        }
+        
+        .centro-generador {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80px;
+            height: 80px;
+            z-index: 5;
+            pointer-events: none;
+            background-color: #1a1a1a;
+            border-radius: 50%;
+            border: 2px solid #bf0000;
+        }
+
+        .indicador-container {
+            position: absolute;
+            right: -80px;
+            display: flex;
+            align-items: center;
+            z-index: 10;
+        }
+        .puntero {
+            width: 0;
+            height: 0;
+            border-top: 15px solid transparent;
+            border-bottom: 15px solid transparent;
+            border-right: 30px solid #ffffff;
+            margin-right: 10px;
+            filter: drop-shadow(-2px 0px 2px rgba(0,0,0,0.8));
+        }
+        .hook-img {
+            height: 60px;
+            width: auto;
+            will-change: transform;
+        }
+
+        #resultado-animacion {
+            position: fixed;
+            bottom: -150%; 
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: bottom 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 100;
+        }
+        #resultado-animacion.mostrar {
+            bottom: 25px; 
+        }
+        #img-killer-resultado {
+            height: 360px; 
+            object-fit: contain;
+            margin-bottom: -5px;
+            filter: drop-shadow(0px -5px 10px rgba(191,0,0,0.4));
+        }
+        #texto-ganador {
+            background: rgba(0, 0, 0, 0.9);
+            color: #bf0000;
+            font-size: 24px; 
+            font-weight: bold;
+            padding: 12px 30px;
+            border: 2px solid #bf0000;
+            text-transform: uppercase;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            text-align: center;
+        }
+        
+        .fly-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 8;
+            will-change: transform;
+            border: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>THE ENTITY IS CHOOSING...</h1>
+    
+    <div class="container">
+        <div class="panel-control">
+            <label for="nombres">Survivors:</label>
+            <textarea id="nombres" rows="8" cols="25">Player 1
+Player 2
+Player 3
+Player 4
+Player 5</textarea>
+            <button id="btnGirar">Select Killer</button>
+        </div>
+
+        <div class="ruleta-wrapper">
+            <div class="ruleta-container">
+                <canvas id="ruleta" width="400" height="400"></canvas>
+                <img src="img/generator.png" alt="Generador" class="centro-generador" onerror="this.style.display='none'">
+            </div>
+            
+            <div class="indicador-container">
+                <div class="puntero"></div>
+                <img src="img/hook.png" alt="Gancho" class="hook-img" onerror="this.style.display='none'">
+            </div>
+        </div>
+    </div>
+
+    <div id="resultado-animacion">
+        <img id="img-killer-resultado" src="" alt="Killer" onerror="this.style.display='none'">
+        <div id="texto-ganador"></div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('ruleta');
+        const ctx = canvas.getContext('2d');
+        const txtNombres = document.getElementById('nombres');
+        const btnGirar = document.getElementById('btnGirar');
+        const animacionResultado = document.getElementById('resultado-animacion');
+        const textoGanador = document.getElementById('texto-ganador');
+        const imgKillerResultado = document.getElementById('img-killer-resultado');
+        const hookImg = document.querySelector('.hook-img');
+
+        let nombres = [];
+        let pesos = []; 
+        let anguloActual = 0;
+        let girando = false;
+        
+        // Rutas del Pool de imágenes actualizadas
+        const baseImagenes = ['img/killer1.png', 'img/killer2.png', 'img/killer3.png', 'img/killer4.png', 'img/killer5.png'];
+        let imagenesDisponibles = [...baseImagenes];
+
+        const colores = ['#5e0000', '#4a0000', '#3b0a0a', '#660000', '#380000'];
+
+        function actualizarNombres() {
+            nombres = txtNombres.value.split('\n').map(n => n.trim()).filter(n => n !== '');
+            pesos = nombres.map(() => 1);
+            dibujarRuleta();
+        }
+
+        txtNombres.addEventListener('input', actualizarNombres);
+
+        function dibujarRuleta() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (nombres.length === 0) return;
+
+            const radio = canvas.width / 2;
+            const centroX = canvas.width / 2;
+            const centroY = canvas.height / 2;
+            
+            const pesoTotal = pesos.reduce((acc, val) => acc + val, 0);
+            if (pesoTotal <= 0) return;
+
+            let anguloInicio = anguloActual;
+
+            for (let i = 0; i < nombres.length; i++) {
+                if (pesos[i] <= 0) continue; 
+                
+                const proporcion = pesos[i] / pesoTotal;
+                const anguloPorcion = proporcion * 2 * Math.PI;
+                const anguloFin = anguloInicio + anguloPorcion;
+
+                ctx.beginPath();
+                ctx.moveTo(centroX, centroY);
+                ctx.arc(centroX, centroY, radio, anguloInicio, anguloFin);
+                ctx.fillStyle = colores[i % colores.length];
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(centroX, centroY);
+                ctx.rotate(anguloInicio + anguloPorcion / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 18px sans-serif";
+                
+                if (proporcion > 0.05) {
+                    ctx.fillText(nombres[i], radio - 50, 5); 
+                }
+                ctx.restore();
+
+                anguloInicio = anguloFin;
+            }
+        }
+
+        function obtenerImagenAleatoria() {
+            if (imagenesDisponibles.length === 0) {
+                imagenesDisponibles = [...baseImagenes];
+            }
+            const indiceAleatorio = Math.floor(Math.random() * imagenesDisponibles.length);
+            const imagenSeleccionada = imagenesDisponibles[indiceAleatorio];
+            imagenesDisponibles.splice(indiceAleatorio, 1);
+            return imagenSeleccionada;
+        }
+
+        function girarRuleta() {
+            if (nombres.length === 0 || girando) return;
+            
+            animacionResultado.classList.remove('mostrar');
+            imgKillerResultado.style.display = 'none';
+            
+            if (nombres.length === 1) {
+                imgKillerResultado.src = obtenerImagenAleatoria();
+                imgKillerResultado.style.display = 'block';
+                textoGanador.innerText = `${nombres[0]} WILL BE\nTHE LAST KILLER!`;
+                
+                setTimeout(() => {
+                    animacionResultado.classList.add('mostrar');
+                }, 100);
+                return;
+            }
+
+            girando = true;
+            btnGirar.disabled = true;
+
+            const tiempoGiro = 4000; 
+            const girosExtra = Math.random() * 5 + 5; 
+            const anguloDestino = anguloActual + girosExtra * 2 * Math.PI;
+            const tiempoInicio = performance.now();
+
+            function animar(tiempoActual) {
+                const tiempoTranscurrido = tiempoActual - tiempoInicio;
+                const progreso = Math.min(tiempoTranscurrido / tiempoGiro, 1);
+                const easing = 1 - Math.pow(1 - progreso, 3);
+                
+                anguloActual = anguloDestino * easing;
+                dibujarRuleta();
+
+                if (progreso < 1) {
+                    requestAnimationFrame(animar);
+                } else {
+                    faseExtraccionGancho();
+                }
+            }
+            requestAnimationFrame(animar);
+        }
+
+        function faseExtraccionGancho() {
+            const anguloNormalizado = anguloActual % (2 * Math.PI);
+            const anguloPorPorcion = (2 * Math.PI) / nombres.length;
+            let indiceGanador = Math.floor(((2 * Math.PI) - anguloNormalizado) / anguloPorPorcion) % nombres.length;
+            const ganador = nombres[indiceGanador];
+
+            hookImg.style.transition = 'transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)';
+            hookImg.style.transform = 'translateX(-120px)'; 
+
+            setTimeout(() => {
+                const flyCanvas = document.createElement('canvas');
+                flyCanvas.width = 400; 
+                flyCanvas.height = 400;
+                flyCanvas.className = 'fly-canvas';
+                document.querySelector('.ruleta-container').appendChild(flyCanvas);
+                
+                const fctx = flyCanvas.getContext('2d');
+                const radio = flyCanvas.width / 2;
+                
+                const anguloInicioGanador = anguloActual + indiceGanador * anguloPorPorcion;
+                const anguloFinGanador = anguloInicioGanador + anguloPorPorcion;
+
+                fctx.beginPath();
+                fctx.moveTo(radio, radio);
+                fctx.arc(radio, radio, radio, anguloInicioGanador, anguloFinGanador);
+                fctx.fillStyle = colores[indiceGanador % colores.length];
+                fctx.fill();
+                fctx.stroke();
+
+                fctx.save();
+                fctx.translate(radio, radio);
+                fctx.rotate(anguloInicioGanador + anguloPorPorcion / 2);
+                fctx.textAlign = "right";
+                fctx.fillStyle = "#ffffff";
+                fctx.font = "bold 18px sans-serif";
+                fctx.fillText(nombres[indiceGanador], radio - 50, 5); 
+                fctx.restore();
+
+                hookImg.style.transition = 'transform 1s cubic-bezier(0.55, 0.085, 0.68, 0.53)';
+                hookImg.style.transform = 'translateX(800px)'; 
+                
+                flyCanvas.style.transition = 'transform 1s cubic-bezier(0.55, 0.085, 0.68, 0.53)';
+                flyCanvas.style.transform = 'translateX(800px)';
+
+                const tiempoColapso = 1000;
+                const inicioColapso = performance.now();
+
+                function animarColapso(tiempoActual) {
+                    let progreso = (tiempoActual - inicioColapso) / tiempoColapso;
+                    if (progreso > 1) progreso = 1;
+
+                    pesos[indiceGanador] = 1 - progreso;
+                    dibujarRuleta();
+
+                    if (progreso < 1) {
+                        requestAnimationFrame(animarColapso);
+                    } else {
+                        flyCanvas.remove();
+                        hookImg.style.transition = 'none';
+                        hookImg.style.transform = 'translateX(0)'; 
+                        
+                        nombres.splice(indiceGanador, 1);
+                        txtNombres.value = nombres.join('\n');
+                        pesos = nombres.map(() => 1); 
+                        
+                        mostrarResultadoFinal(ganador);
+                    }
+                }
+                requestAnimationFrame(animarColapso);
+
+            }, 500); 
+        }
+
+        function mostrarResultadoFinal(ganador) {
+            girando = false;
+            btnGirar.disabled = false;
+            
+            imgKillerResultado.src = obtenerImagenAleatoria();
+            imgKillerResultado.style.display = 'block'; 
+            
+            textoGanador.innerText = `THE KILLER WILL BE:\n${ganador}`;
+            animacionResultado.classList.add('mostrar');
+        }
+
+        btnGirar.addEventListener('click', girarRuleta);
+        actualizarNombres();
+    </script>
+</body>
+</html>
