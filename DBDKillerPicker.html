@@ -6,7 +6,6 @@
     <style>
         body {
             background-color: #0a0a0a;
-            /* Ruta actualizada a la carpeta img */
             background-image: linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.8)), url('img/swamp.png');
             background-size: cover;
             background-position: center;
@@ -185,12 +184,12 @@ Player 5</textarea>
         <div class="ruleta-wrapper">
             <div class="ruleta-container">
                 <canvas id="ruleta" width="400" height="400"></canvas>
-                <img src="img/generator.png" alt="Generador" class="centro-generador" onerror="this.style.display='none'">
+                <img src="img/generator.png" alt="Generator" class="centro-generador" onerror="this.style.display='none'">
             </div>
             
             <div class="indicador-container">
                 <div class="puntero"></div>
-                <img src="img/hook.png" alt="Gancho" class="hook-img" onerror="this.style.display='none'">
+                <img src="img/hook.png" alt="Hook" class="hook-img" onerror="this.style.display='none'">
             </div>
         </div>
     </div>
@@ -199,6 +198,9 @@ Player 5</textarea>
         <img id="img-killer-resultado" src="" alt="Killer" onerror="this.style.display='none'">
         <div id="texto-ganador"></div>
     </div>
+
+    <!-- Loaded via standard script tag rather than fetch() to avoid CORS errors under local file:// execution -->
+    <script src="custom_killers.js"></script>
 
     <script>
         const canvas = document.getElementById('ruleta');
@@ -215,9 +217,20 @@ Player 5</textarea>
         let anguloActual = 0;
         let girando = false;
         
-        // Rutas del Pool de imágenes actualizadas
         const baseImagenes = ['img/killer1.png', 'img/killer2.png', 'img/killer3.png', 'img/killer4.png', 'img/killer5.png'];
         let imagenesDisponibles = [...baseImagenes];
+
+        // Fallback to an empty object so the app still runs cleanly if custom_killers.js is omitted via .gitignore
+        const rawCustomKillers = (typeof CUSTOM_KILLERS !== 'undefined') ? CUSTOM_KILLERS : {};
+
+        // Strip diacritics and casing so manual user input always matches configured keys
+        function normalizeKey(str) {
+            return str.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        }
+
+        const normalizedCustomKillers = Object.fromEntries(
+            Object.entries(rawCustomKillers).map(([name, imgPath]) => [normalizeKey(name), imgPath])
+        );
 
         const colores = ['#5e0000', '#4a0000', '#3b0a0a', '#660000', '#380000'];
 
@@ -272,7 +285,13 @@ Player 5</textarea>
             }
         }
 
-        function obtenerImagenAleatoria() {
+        function obtenerImagenParaGanador(nombreGanador) {
+            const nombreNormalizado = normalizeKey(nombreGanador);
+            
+            if (normalizedCustomKillers[nombreNormalizado]) {
+                return normalizedCustomKillers[nombreNormalizado];
+            }
+
             if (imagenesDisponibles.length === 0) {
                 imagenesDisponibles = [...baseImagenes];
             }
@@ -289,9 +308,10 @@ Player 5</textarea>
             imgKillerResultado.style.display = 'none';
             
             if (nombres.length === 1) {
-                imgKillerResultado.src = obtenerImagenAleatoria();
+                const ultimoJugador = nombres[0];
+                imgKillerResultado.src = obtenerImagenParaGanador(ultimoJugador);
                 imgKillerResultado.style.display = 'block';
-                textoGanador.innerText = `${nombres[0]} WILL BE\nTHE LAST KILLER!`;
+                textoGanador.innerText = `${ultimoJugador} WILL BE\nTHE LAST KILLER!`;
                 
                 setTimeout(() => {
                     animacionResultado.classList.add('mostrar');
@@ -401,7 +421,7 @@ Player 5</textarea>
             girando = false;
             btnGirar.disabled = false;
             
-            imgKillerResultado.src = obtenerImagenAleatoria();
+            imgKillerResultado.src = obtenerImagenParaGanador(ganador);
             imgKillerResultado.style.display = 'block'; 
             
             textoGanador.innerText = `THE KILLER WILL BE:\n${ganador}`;
